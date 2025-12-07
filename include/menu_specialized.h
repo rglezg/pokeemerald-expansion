@@ -136,5 +136,7 @@ void InitMoveRelearnerWindows(bool8 useContestWindow);
 void DrawLevelUpWindowPg1(u16 windowId, u16 *statsBefore, u16 *statsAfter, u8 bgClr, u8 fgClr, u8 shadowClr);
 void DrawLevelUpWindowPg2(u16 windowId, u16 *currStats, u8 bgClr, u8 fgClr, u8 shadowClr);
 void GetMonLevelUpWindowStats(struct Pokemon *mon, u16 *currStats);
+void GetMonEVsWindowStats(struct Pokemon *mon, u16 *currStats);
+void DrawGiveEVsWindowPg1(u16 windowId, u16 *currStats, u8 bgClr, u8 fgClr, u8 shadowClr, u8 cursorPosition);
 
 #endif // GUARD_MENU_SPECIALIZED_H

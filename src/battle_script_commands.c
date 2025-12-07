@@ -315,6 +315,7 @@ static bool32 IsMonGettingExpSentOut(void);
 static void InitLevelUpBanner(void);
 static bool8 SlideInLevelUpBanner(void);
 static bool8 SlideOutLevelUpBanner(void);
+static void DrawGiveEVsWindow(void);
 static void DrawLevelUpWindow1(void);
 static void DrawLevelUpWindow2(void);
 static void PutMonIconOnLvlUpBanner(void);
@@ -4669,7 +4670,7 @@ static void Cmd_getexp(void)
             {
                 gBattleScripting.getexpState = 5;
                 gBattleStruct->battlerExpReward = 0;
-                if (B_MAX_LEVEL_EV_GAINS >= GEN_5)
+                if (B_MAX_LEVEL_EV_GAINS >= GEN_5 && !B_REWORKED_EV_GAIN)
                     MonGainEVs(&gPlayerParty[*expMonId], gBattleMons[gBattlerFainted].species);
             }
             else
@@ -4756,8 +4757,6 @@ static void Cmd_getexp(void)
                         PrepareStringBattle(STRINGID_TEAMGAINEDEXP, gBattleStruct->expGetterBattlerId);
                         gBattleStruct->teamGotExpMsgPrinted = TRUE;
                     }
-
-                    MonGainEVs(&gPlayerParty[*expMonId], gBattleMons[gBattlerFainted].species);
                 }
                 gBattleScripting.getexpState++;
             }
@@ -8859,6 +8858,7 @@ static void Cmd_atknameinbuff1(void)
 
 static void Cmd_drawlvlupbox(void)
 {
+    u16 currStats[NUM_STATS];
     CMD_ARGS();
 
     if (gBattleScripting.drawlvlupboxState == 0)
@@ -8875,8 +8875,7 @@ static void Cmd_drawlvlupbox(void)
     switch (gBattleScripting.drawlvlupboxState)
     {
     case 1:
-        // Start level up banner
-        gBattle_BG2_Y = 96;
+        gBattle_BG2_Y = 0x60;
         SetBgAttribute(2, BG_ATTR_PRIORITY, 0);
         ShowBg(2);
         InitLevelUpBanner();
@@ -8887,26 +8886,95 @@ static void Cmd_drawlvlupbox(void)
             gBattleScripting.drawlvlupboxState = 3;
         break;
     case 3:
-        // Init level up box
         gBattle_BG1_X = 0;
-        gBattle_BG1_Y = 256;
+        gBattle_BG1_Y = 0x100;
         SetBgAttribute(0, BG_ATTR_PRIORITY, 1);
         SetBgAttribute(1, BG_ATTR_PRIORITY, 0);
         ShowBg(0);
         ShowBg(1);
-        HandleBattleWindow(18, 7, 29, 19, WINDOW_BG1);
-        gBattleScripting.drawlvlupboxState = 4;
+        HandleBattleWindow(0x12, 7, 0x1D, 0x13, WINDOW_BG1);
+        // Skip EVs increase if mon has max EVs of its friendship is too low
+        if (B_REWORKED_EV_GAIN
+            && (GetMonEVCount(&gPlayerParty[gBattleStruct->expGetterMonId]) == MAX_TOTAL_EVS
+            || GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_FRIENDSHIP, 0) < 51))
+			gBattleScripting.drawlvlupboxState = 16;
+		else {
+            gBattleScripting.drawlvlupboxState = 12;
+        }
         break;
-    case 4:
-        // Draw page 1 of level up box
-        DrawLevelUpWindow1();
-        PutWindowTilemap(B_WIN_LEVEL_UP_BOX);
-        CopyWindowToVram(B_WIN_LEVEL_UP_BOX, COPYWIN_FULL);
+    case 12:
+        gBattleCommunication[CURSOR_POSITION] = 0;
+        DrawGiveEVsWindow();
+        PutWindowTilemap(13);
+        CopyWindowToVram(13, 3);
         gBattleScripting.drawlvlupboxState++;
+        break;
+    case 13:
+    case 15:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            gBattle_BG1_Y = 0;
+            gBattleScripting.drawlvlupboxState++;
+        }
+        break;
+    case 14:
+        if (gMain.newKeys & DPAD_UP)
+        {
+            if (gBattleCommunication[CURSOR_POSITION] == 0)
+                gBattleCommunication[CURSOR_POSITION] = 5;
+            else
+                gBattleCommunication[CURSOR_POSITION] -= 1;
+            PlaySE(SE_SELECT);
+            DrawGiveEVsWindow();  // Redraw window with new cursor position
+            CopyWindowToVram(13, 3);
+        }
+        if (gMain.newKeys & DPAD_DOWN)
+        {
+            if (gBattleCommunication[CURSOR_POSITION] == 5)
+                gBattleCommunication[CURSOR_POSITION] = 0;
+            else
+                gBattleCommunication[CURSOR_POSITION] += 1;
+            PlaySE(SE_SELECT);
+            DrawGiveEVsWindow();  // Redraw window with new cursor position
+            CopyWindowToVram(13, 3);
+        }
+        if (gMain.newKeys & A_BUTTON)
+        {
+			GetMonEVsWindowStats(&gPlayerParty[gBattleStruct->expGetterMonId], currStats);
+			if (currStats[gBattleCommunication[CURSOR_POSITION]] == MAX_PER_STAT_EVS)
+			{
+				PlaySE(SE_BOO);
+			}
+			else
+			{
+				PlaySE(SE_SELECT);
+				MonGainEVsOnStat(&gPlayerParty[gBattleStruct->expGetterMonId], gBattleCommunication[CURSOR_POSITION]);
+				gBattleCommunication[CURSOR_POSITION] = 6;
+				DrawGiveEVsWindow();
+				CopyWindowToVram(13, 3);
+			    gBattleCommunication[CURSOR_POSITION] = 0;
+				gBattleScripting.drawlvlupboxState = 4;
+			}
+        }
+        break;
+	case 16:
+		PlaySE(SE_SELECT);
+        DrawLevelUpWindow1();
+		PutWindowTilemap(13);
+        CopyWindowToVram(13, 3);
+        gBattleScripting.drawlvlupboxState = 5;
+		break;
+    case 4:
+        if (gMain.newKeys != 0)
+        {
+            PlaySE(SE_SELECT);
+            DrawLevelUpWindow1();
+            CopyWindowToVram(13, 3);
+            gBattleScripting.drawlvlupboxState++;
+        }
         break;
     case 5:
     case 7:
-        // Wait for draw after each page
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             gBattle_BG1_Y = 0;
@@ -8914,19 +8982,17 @@ static void Cmd_drawlvlupbox(void)
         }
         break;
     case 6:
-        if (gMain.newKeys != 0 || RECORDED_WILD_BATTLE)
+        if (gMain.newKeys != 0)
         {
-            // Draw page 2 of level up box
             PlaySE(SE_SELECT);
             DrawLevelUpWindow2();
-            CopyWindowToVram(B_WIN_LEVEL_UP_BOX, COPYWIN_GFX);
+            CopyWindowToVram(13, 2);
             gBattleScripting.drawlvlupboxState++;
         }
         break;
     case 8:
-        if (gMain.newKeys != 0 || RECORDED_WILD_BATTLE)
+        if (gMain.newKeys != 0)
         {
-            // Close level up box
             PlaySE(SE_SELECT);
             HandleBattleWindow(18, 7, 29, 19, WINDOW_BG1 | WINDOW_CLEAR);
             gBattleScripting.drawlvlupboxState++;
@@ -8935,11 +9001,11 @@ static void Cmd_drawlvlupbox(void)
     case 9:
         if (!SlideOutLevelUpBanner())
         {
-            ClearWindowTilemap(B_WIN_LEVEL_UP_BANNER);
-            CopyWindowToVram(B_WIN_LEVEL_UP_BANNER, COPYWIN_MAP);
+            ClearWindowTilemap(14);
+            CopyWindowToVram(14, 1);
 
-            ClearWindowTilemap(B_WIN_LEVEL_UP_BOX);
-            CopyWindowToVram(B_WIN_LEVEL_UP_BOX, COPYWIN_MAP);
+            ClearWindowTilemap(13);
+            CopyWindowToVram(13, 1);
 
             SetBgAttribute(2, BG_ATTR_PRIORITY, 2);
             ShowBg(2);
@@ -8954,10 +9020,18 @@ static void Cmd_drawlvlupbox(void)
             SetBgAttribute(1, BG_ATTR_PRIORITY, 1);
             ShowBg(0);
             ShowBg(1);
-            gBattlescriptCurrInstr = cmd->nextInstr;
+            gBattlescriptCurrInstr++;
         }
         break;
     }
+}
+
+static void DrawGiveEVsWindow(void)
+{
+    u16 currStats[NUM_STATS];
+
+    GetMonEVsWindowStats(&gPlayerParty[gBattleStruct->expGetterMonId], currStats);
+    DrawGiveEVsWindowPg1(0xD, currStats, TEXT_DYNAMIC_COLOR_5, TEXT_DYNAMIC_COLOR_4, TEXT_DYNAMIC_COLOR_6, gBattleCommunication[CURSOR_POSITION]);
 }
 
 static void DrawLevelUpWindow1(void)

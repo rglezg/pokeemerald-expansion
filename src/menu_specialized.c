@@ -1510,6 +1510,70 @@ static const u8 *const sLvlUpStatStrings[NUM_STATS] =
     gText_Speed
 };
 
+void DrawGiveEVsWindowPg1(u16 windowId, u16 *currStats, u8 bgClr, u8 fgClr, u8 shadowClr, u8 cursorPosition)
+{
+    u16 i, numDigits, x;
+    s16 stats[NUM_STATS];
+    u8 text[12];
+    u8 color[3];
+
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(bgClr));
+
+    stats[0] = currStats[STAT_HP];
+    stats[1] = currStats[STAT_ATK];
+    stats[2] = currStats[STAT_DEF];
+    stats[3] = currStats[STAT_SPATK];
+    stats[4] = currStats[STAT_SPDEF];
+    stats[5] = currStats[STAT_SPEED];
+
+    color[0] = bgClr;
+    color[1] = fgClr;
+    color[2] = shadowClr;
+
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        // Draw cursor if this is the selected stat
+        if (i == cursorPosition)
+        {
+            // Left arrow cursor character
+            AddTextPrinterParameterized3(windowId,
+                                        1,  // fontId
+                                        0,  // x
+                                        15 * i,  // y
+                                        color,
+                                        -1,
+                                        gText_SelectorArrow2);  // "▶" character
+        }
+
+        color[1] = fgClr;
+        if (stats[i] > 99)
+            numDigits = 3;
+        else if (stats[i] > 9)
+            numDigits = 2;
+        else
+            numDigits = 1;
+
+        ConvertIntToDecimalStringN(text, stats[i], STR_CONV_MODE_LEFT_ALIGN, numDigits);
+        x = 6 * (4 - numDigits);
+
+        AddTextPrinterParameterized3(windowId,
+                                     1,
+                                     8,  // Moved right to make space for cursor
+                                     15 * i,
+                                     color,
+                                     -1,
+                                     sLvlUpStatStrings[i]);
+
+        AddTextPrinterParameterized3(windowId,
+                                     1,
+                                     56 + x,
+                                     15 * i,
+                                     color,
+                                     -1,
+                                     text);
+    }
+}
+
 void DrawLevelUpWindowPg1(u16 windowId, u16 *statsBefore, u16 *statsAfter, u8 bgClr, u8 fgClr, u8 shadowClr)
 {
     u16 i, x;
@@ -1623,4 +1687,14 @@ void GetMonLevelUpWindowStats(struct Pokemon *mon, u16 *currStats)
     currStats[STAT_SPEED] = GetMonData(mon, MON_DATA_SPEED);
     currStats[STAT_SPATK] = GetMonData(mon, MON_DATA_SPATK);
     currStats[STAT_SPDEF] = GetMonData(mon, MON_DATA_SPDEF);
+}
+
+void GetMonEVsWindowStats(struct Pokemon *mon, u16 *currStats)
+{
+    currStats[STAT_HP]    = GetMonData(mon, MON_DATA_HP_EV);
+    currStats[STAT_ATK]   = GetMonData(mon, MON_DATA_ATK_EV);
+    currStats[STAT_DEF]   = GetMonData(mon, MON_DATA_DEF_EV);
+    currStats[STAT_SPEED] = GetMonData(mon, MON_DATA_SPEED_EV);
+    currStats[STAT_SPATK] = GetMonData(mon, MON_DATA_SPATK_EV);
+    currStats[STAT_SPDEF] = GetMonData(mon, MON_DATA_SPDEF_EV);
 }

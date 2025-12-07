@@ -5338,8 +5338,7 @@ u8 CalculateFriendshipBonuses(struct Pokemon *mon, u32 modifier, enum HoldEffect
     return bonus;
 }
 
-void MonGainEVs(struct Pokemon *mon, u16 defeatedSpecies)
-{
+void MonGainEVs(struct Pokemon *mon, u16 defeatedSpecies) {
     u8 evs[NUM_STATS];
     u16 evIncrease = 0;
     u16 totalEVs = 0;
@@ -5357,11 +5356,11 @@ void MonGainEVs(struct Pokemon *mon, u16 defeatedSpecies)
         if (gMain.inBattle)
             holdEffect = gEnigmaBerries[0].holdEffect;
         else
-        #if FREE_ENIGMA_BERRY == FALSE
+#if FREE_ENIGMA_BERRY == FALSE
             holdEffect = gSaveBlock1Ptr->enigmaBerry.holdEffect;
-        #else
-            holdEffect = 0;
-        #endif //FREE_ENIGMA_BERRY
+#else
+                holdEffect = 0;
+#endif //FREE_ENIGMA_BERRY
     }
     else
     {
@@ -5389,42 +5388,42 @@ void MonGainEVs(struct Pokemon *mon, u16 defeatedSpecies)
 
         switch (i)
         {
-        case STAT_HP:
-            if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_HP)
-                evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_HP + bonus) * multiplier;
-            else
-                evIncrease = gSpeciesInfo[defeatedSpecies].evYield_HP * multiplier;
-            break;
-        case STAT_ATK:
-            if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_ATK)
-                evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_Attack + bonus) * multiplier;
-            else
-                evIncrease = gSpeciesInfo[defeatedSpecies].evYield_Attack * multiplier;
-            break;
-        case STAT_DEF:
-            if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_DEF)
-                evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_Defense + bonus) * multiplier;
-            else
-                evIncrease = gSpeciesInfo[defeatedSpecies].evYield_Defense * multiplier;
-            break;
-        case STAT_SPEED:
-            if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_SPEED)
-                evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_Speed + bonus) * multiplier;
-            else
-                evIncrease = gSpeciesInfo[defeatedSpecies].evYield_Speed * multiplier;
-            break;
-        case STAT_SPATK:
-            if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_SPATK)
-                evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_SpAttack + bonus) * multiplier;
-            else
-                evIncrease = gSpeciesInfo[defeatedSpecies].evYield_SpAttack * multiplier;
-            break;
-        case STAT_SPDEF:
-            if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_SPDEF)
-                evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_SpDefense + bonus) * multiplier;
-            else
-                evIncrease = gSpeciesInfo[defeatedSpecies].evYield_SpDefense * multiplier;
-            break;
+            case STAT_HP:
+                if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_HP)
+                    evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_HP + bonus) * multiplier;
+                else
+                    evIncrease = gSpeciesInfo[defeatedSpecies].evYield_HP * multiplier;
+                break;
+            case STAT_ATK:
+                if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_ATK)
+                    evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_Attack + bonus) * multiplier;
+                else
+                    evIncrease = gSpeciesInfo[defeatedSpecies].evYield_Attack * multiplier;
+                break;
+            case STAT_DEF:
+                if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_DEF)
+                    evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_Defense + bonus) * multiplier;
+                else
+                    evIncrease = gSpeciesInfo[defeatedSpecies].evYield_Defense * multiplier;
+                break;
+            case STAT_SPEED:
+                if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_SPEED)
+                    evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_Speed + bonus) * multiplier;
+                else
+                    evIncrease = gSpeciesInfo[defeatedSpecies].evYield_Speed * multiplier;
+                break;
+            case STAT_SPATK:
+                if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_SPATK)
+                    evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_SpAttack + bonus) * multiplier;
+                else
+                    evIncrease = gSpeciesInfo[defeatedSpecies].evYield_SpAttack * multiplier;
+                break;
+            case STAT_SPDEF:
+                if (holdEffect == HOLD_EFFECT_POWER_ITEM && stat == STAT_SPDEF)
+                    evIncrease = (gSpeciesInfo[defeatedSpecies].evYield_SpDefense + bonus) * multiplier;
+                else
+                    evIncrease = gSpeciesInfo[defeatedSpecies].evYield_SpDefense * multiplier;
+                break;
         default:
             break;
         }
@@ -5445,6 +5444,82 @@ void MonGainEVs(struct Pokemon *mon, u16 defeatedSpecies)
         evs[i] += evIncrease;
         totalEVs += evIncrease;
         SetMonData(mon, MON_DATA_HP_EV + i, &evs[i]);
+    }
+}
+
+void MonGainEVsOnStat(struct Pokemon *mon, u8 selectedStat)
+{
+    u16 evIncrease = 0;
+    u16 totalEVs = 0;
+    u16 heldItem;
+    u8 holdEffect;
+    u8 evs[NUM_STATS];
+    u32 currentEVCap = GetCurrentEVCap();
+    u32 friendship = GetMonData(mon, MON_DATA_FRIENDSHIP, 0);
+    int i, multiplier;
+
+    // Get current EVs and calculate total
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        evs[i] = GetMonData(mon, MON_DATA_HP_EV + i, 0);
+        totalEVs += evs[i];
+    }
+
+    if (totalEVs >= currentEVCap)
+        return;
+
+    // Get held item effects
+    heldItem = GetMonData(mon, MON_DATA_HELD_ITEM, 0);
+    if (heldItem == ITEM_ENIGMA_BERRY_E_READER)
+    {
+        if (gMain.inBattle)
+            holdEffect = gEnigmaBerries[0].holdEffect;
+        else
+        #if FREE_ENIGMA_BERRY == FALSE
+            holdEffect = gSaveBlock1Ptr->enigmaBerry.holdEffect;
+        #else
+            holdEffect = 0;
+        #endif //FREE_ENIGMA_BERRY
+    }
+    else
+    {
+        holdEffect = GetItemHoldEffect(heldItem);
+    }
+
+    // Calculate base EV increase from friendship (0-5)
+    evIncrease = (friendship / 51);  // 255/51 = 5 max
+
+    // Apply Pokérus multiplier if applicable
+    multiplier = CheckPartyHasHadPokerus(mon, 0) ? 2 : 1;
+    evIncrease *= multiplier;
+
+    // Apply Macho Brace effect if held
+    if (holdEffect == HOLD_EFFECT_MACHO_BRACE)
+        evIncrease *= 2;
+
+    // Apply Power Item bonus if held for the selected stat
+    if (holdEffect == HOLD_EFFECT_POWER_ITEM)
+    {
+        u8 powerItemStat = GetItemSecondaryId(heldItem);
+        if (powerItemStat == selectedStat) {
+            u8 bonus = GetItemHoldEffectParam(heldItem);
+            evIncrease += bonus;  // Standard Power Item bonus
+        }
+    }
+
+    // Cap the increase if it would exceed total EV cap
+    if (totalEVs + evIncrease > currentEVCap)
+        evIncrease = currentEVCap - totalEVs;
+
+    // Cap the increase if it would exceed per-stat cap
+    if (evs[selectedStat] + evIncrease > MAX_PER_STAT_EVS)
+        evIncrease = MAX_PER_STAT_EVS - evs[selectedStat];
+
+    // Apply the EV increase
+    if (evIncrease > 0)
+    {
+        evs[selectedStat] += evIncrease;
+        SetMonData(mon, MON_DATA_HP_EV + selectedStat, &evs[selectedStat]);
     }
 }
 
